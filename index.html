@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Play Time Quests</title>
+<style>
+/* ============================================================
+   DESIGN TOKENS
+   ============================================================ */
+:root{
+  --sunshine:#FFC93C;
+  --sunshine-dark:#F2A900;
+  --sky:#4EC5F1;
+  --sky-dark:#1FA8DE;
+  --coral:#FF6F61;
+  --coral-dark:#E85445;
+  --grass:#4CD787;
+  --grass-dark:#2FB86A;
+  --grape:#A66CFF;
+  --grape-dark:#8B4CE8;
+  --cream:#FFF8EE;
+  --card:#FFFFFF;
+  --ink:#3A3358;
+  --ink-soft:#736C8C;
+  --line:#EFE6D8;
+  --shadow: 0 10px 24px rgba(58,51,88,0.10);
+  --shadow-lg: 0 20px 44px rgba(58,51,88,0.16);
+  --radius-lg: 28px;
+  --radius-md: 20px;
+  --radius-sm: 14px;
+  --font-display: ui-rounded, "SF Pro Rounded", "Baloo 2", system-ui, -apple-system, sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{
+  height:100%;
+  margin:0;
+  background:var(--cream);
+  color:var(--ink);
+  font-family:var(--font-body);
+  overscroll-behavior:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
+body{
+  background-image:
+    radial-gradient(circle at 8% 8%, rgba(255,201,60,0.20), transparent 40%),
+    radial-gradient(circle at 92% 15%, rgba(78,197,241,0.18), transparent 40%),
+    radial-gradient(circle at 85% 90%, rgba(166,108,255,0.14), transparent 40%);
+}
+button{font-family:inherit; border:none; background:none; cursor:pointer; -webkit-appearance:none;}
+input{font-family:inherit;}
+::-webkit-scrollbar{display:none;}
+.scroll{overflow-y:auto; -webkit-overflow-scrolling:touch; scroll-behavior:smooth;}
+
+#app{
+  position:fixed; inset:0;
+  display:flex; flex-direction:column;
+}
+
+.screen{
+  position:absolute; inset:0;
+  display:none;
+  flex-direction:column;
+  padding:env(safe-area-inset-top,20px) env(safe-area-inset-right,20px) env(safe-area-inset-bottom,20px) env(safe-area-inset-left,20px);
+  animation:screenIn .32s cubic-bezier(.22,1,.36,1);
+}
+.screen.active{display:flex;}
+@keyframes screenIn{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
+
+/* ============================================================
+   TYPE
+   ============================================================ */
+h1,h2,h3{font-family:var(--font-display); margin:0; color:var(--ink); font-weight:800;}
+.eyebrow{
+  font-family:var(--font-display); font-weight:800; letter-spacing:.02em;
+  font-size:14px; color:var(--ink-soft); text-transform:uppercase;
+}
+p{margin:0; line-height:1.4;}
+
+/* ============================================================
+   BUTTONS
+   ============================================================ */
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  font-family:var(--font-display); font-weight:800; font-size:19px;
+  padding:18px 26px; border-radius:999px; color:#fff;
+  box-shadow:var(--shadow); transition:transform .12s ease, box-shadow .12s ease;
+  min-height:58px;
+}
+.btn:active{transform:scale(.96); box-shadow:var(--shadow);}
+.btn-lg{font-size:23px; padding:24px 32px; border-radius:32px; min-height:76px;}
+.btn-sunshine{background:linear-gradient(180deg,var(--sunshine),var(--sunshine-dark)); color:#5A3F00;}
+.btn-sky{background:linear-gradient(180deg,var(--sky),var(--sky-dark));}
+.btn-coral{background:linear-gradient(180deg,var(--coral),var(--coral-dark));}
+.btn-grass{background:linear-gradient(180deg,var(--grass),var(--grass-dark));}
+.btn-grape{background:linear-gradient(180deg,var(--grape),var(--grape-dark));}
+.btn-ghost{background:#fff; color:var(--ink); box-shadow:var(--shadow); font-size:17px; padding:14px 22px;}
+.btn-outline{background:transparent; color:var(--ink-soft); box-shadow:none; border:2px solid var(--line); font-size:15px; padding:10px 18px;}
+.btn-danger{background:linear-gradient(180deg,#FF8A7A,#E85445);}
+.btn[disabled]{opacity:.4; pointer-events:none;}
+.btn-block{width:100%;}
+.icon-btn{
+  width:52px; height:52px; border-radius:50%; background:#fff; box-shadow:var(--shadow);
+  display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0;
+}
+.icon-btn:active{transform:scale(.92);}
+
+/* ============================================================
+   LAYOUT HELPERS
+   ============================================================ */
+.topbar{display:flex; align-items:center; justify-content:space-between; padding:6px 4px 18px;}
+.topbar .title-block{display:flex; flex-direction:column; gap:2px;}
+.row{display:flex; align-items:center; gap:12px;}
+.spacer{flex:1;}
+.center-col{display:flex; flex-direction:column; align-items:center; justify-content:center; flex:1; text-align:center; gap:18px; padding:20px;}
+.card{
+  background:var(--card); border-radius:var(--radius-md); box-shadow:var(--shadow);
+  padding:20px;
+}
+.grid{display:grid; gap:16px;}
+.grid-quests{grid-template-columns:repeat(auto-fill, minmax(230px,1fr));}
+.pill{
+  display:inline-flex; align-items:center; gap:6px; font-family:var(--font-display); font-weight:800;
+  font-size:13px; padding:6px 14px; border-radius:999px; background:var(--line); color:var(--ink-soft);
+}
+.badge-count{
+  min-width:26px; height:26px; padding:0 8px; border-radius:999px; background:var(--coral); color:#fff;
+  display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; font-family:var(--font-display);
+}
+.hidden{display:none !important;}
+
+/* ============================================================
+   AVATAR / SUN LOGO
+   ============================================================ */
+.app-mark{display:flex; align-items:center; gap:10px;}
+.app-mark svg{width:38px; height:38px;}
+.avatar{
+  width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  font-size:26px; box-shadow:var(--shadow); flex-shrink:0;
+}
+
+/* ============================================================
+   SUNSHINE JAR (signature element)
+   ============================================================ */
+.jar-wrap{position:relative; width:180px; height:220px; margin:0 auto;}
+.jar-svg{width:100%; height:100%; display:block;}
+.jar-fill{transition:height 1.1s cubic-bezier(.22,1,.36,1);}
+.jar-face{position:absolute; top:14px; left:0; right:0; text-align:center; font-size:34px; pointer-events:none;}
+.jar-readout{
+  position:absolute; bottom:26px; left:0; right:0; text-align:center;
+  font-family:var(--font-display); font-weight:800; color:#5A3F00; pointer-events:none;
+}
+.jar-readout .num{font-size:30px; display:block; line-height:1;}
+.jar-readout .lbl{font-size:12px; text-transform:uppercase; letter-spacing:.04em; opacity:.75;}
+
+/* ============================================================
+   KID HOME
+   ============================================================ */
+.stat-row{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:18px;}
+.stat-card{
+  background:#fff; border-radius:var(--radius-sm); padding:16px 10px; text-align:center; box-shadow:var(--shadow);
+}
+.stat-card .n{font-family:var(--font-display); font-weight:800; font-size:26px;}
+.stat-card .l{font-size:12px; color:var(--ink-soft); font-weight:700; text-transform:uppercase; letter-spacing:.03em;}
+.section-title{display:flex; align-items:center; gap:10px; margin:26px 0 14px;}
+.section-title h2{font-size:22px;}
+
+.quest-card{
+  background:#fff; border-radius:var(--radius-md); padding:18px; box-shadow:var(--shadow);
+  display:flex; flex-direction:column; gap:10px; text-align:left; transition:transform .12s ease;
+  position:relative; overflow:hidden;
+}
+.quest-card:active{transform:scale(.97);}
+.quest-card .qicon{font-size:38px;}
+.quest-card .qname{font-family:var(--font-display); font-weight:800; font-size:19px;}
+.quest-card .qdesc{font-size:13px; color:var(--ink-soft);}
+.quest-card .qreward{
+  align-self:flex-start; margin-top:4px; font-family:var(--font-display); font-weight:800; font-size:14px;
+  padding:6px 14px; border-radius:999px; background:var(--sunshine); color:#5A3F00;
+}
+.quest-card.paused{opacity:.45;}
+.quest-card.waiting::after{
+  content:"⏳ Waiting"; position:absolute; top:14px; right:14px; font-size:12px; font-weight:800;
+  font-family:var(--font-display); background:var(--sky); color:#fff; padding:5px 10px; border-radius:999px;
+}
+
+.mission-banner{
+  background:linear-gradient(120deg,var(--grape),var(--sky));
+  border-radius:var(--radius-md); padding:18px 20px; color:#fff; box-shadow:var(--shadow-lg);
+  display:flex; align-items:center; gap:16px; margin-top:8px;
+}
+.mission-banner .micon{font-size:34px;}
+.mission-banner .mtext{flex:1;}
+.mission-banner .mtitle{font-family:var(--font-display); font-weight:800; font-size:12px; text-transform:uppercase; opacity:.85; letter-spacing:.04em;}
+.mission-banner .mname{font-family:var(--font-display); font-weight:800; font-size:18px; margin-top:2px;}
+.mission-banner .mbonus{font-family:var(--font-display); font-weight:800; font-size:14px; background:rgba(255,255,255,.25); padding:6px 12px; border-radius:999px;}
+
+.streak-chip{
+  display:inline-flex; align-items:center; gap:6px; background:#fff; box-shadow:var(--shadow);
+  padding:8px 16px; border-radius:999px; font-family:var(--font-display); font-weight:800; font-size:15px;
+}
+
+.tabbar{
+  display:flex; gap:10px; padding-top:16px; margin-top:auto;
+}
+.tabbar .tab{
+  flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 8px;
+  border-radius:var(--radius-sm); background:#fff; box-shadow:var(--shadow); font-weight:700; font-size:12px;
+  color:var(--ink-soft); font-family:var(--font-display);
+}
+.tabbar .tab .ti{font-size:22px;}
+.tabbar .tab.active{background:var(--ink); color:#fff;}
+
+/* ============================================================
+   MODALS
+   ============================================================ */
+.overlay{
+  position:fixed; inset:0; background:rgba(58,51,88,0.45); display:none; align-items:center; justify-content:center;
+  z-index:50; padding:24px; backdrop-filter:blur(2px);
+}
+.overlay.active{display:flex; animation:fadeIn .2s ease;}
+@keyframes fadeIn{from{opacity:0;} to{opacity:1;}}
+.modal{
+  background:#fff; border-radius:var(--radius-lg); padding:28px; max-width:460px; width:100%;
+  box-shadow:var(--shadow-lg); max-height:88vh; display:flex; flex-direction:column; gap:16px;
+  animation:modalIn .28s cubic-bezier(.22,1,.36,1);
+}
+@keyframes modalIn{from{opacity:0; transform:translateY(16px) scale(.97);} to{opacity:1; transform:translateY(0) scale(1);}}
+.modal-scroll{overflow-y:auto; -webkit-overflow-scrolling:touch;}
+
+/* PIN pad */
+.pin-dots{display:flex; justify-content:center; gap:14px; margin:6px 0;}
+.pin-dot{width:18px; height:18px; border-radius:50%; border:2.5px solid var(--line); background:transparent; transition:background .15s, border-color .15s;}
+.pin-dot.filled{background:var(--grape); border-color:var(--grape);}
+.pin-pad{display:grid; grid-template-columns:repeat(3,1fr); gap:12px;}
+.pin-key{
+  height:64px; border-radius:18px; background:var(--cream); font-family:var(--font-display); font-weight:800;
+  font-size:24px; color:var(--ink); box-shadow:var(--shadow);
+}
+.pin-key:active{transform:scale(.94); background:var(--line);}
+.pin-key.wide{grid-column:span 1;}
+
+.math-box{
+  background:var(--cream); border-radius:var(--radius-md); padding:22px; text-align:center;
+}
+.math-box .expr{font-family:var(--font-display); font-weight:800; font-size:34px; margin:8px 0;}
+.math-input{
+  width:100%; text-align:center; font-family:var(--font-display); font-weight:800; font-size:26px;
+  padding:14px; border-radius:14px; border:2.5px solid var(--line); background:#fff; outline:none;
+}
+.math-input:focus{border-color:var(--grape);}
+.error-text{color:var(--coral-dark); font-weight:700; font-size:14px; text-align:center; min-height:18px;}
+
+/* Forms */
+.field{display:flex; flex-direction:column; gap:6px;}
+.field label{font-weight:800; font-family:var(--font-display); font-size:13px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.03em;}
+.field input, .field select, .field textarea{
+  padding:14px 16px; border-radius:14px; border:2.5px solid var(--line); font-size:16px; background:var(--cream); outline:none; color:var(--ink);
+}
+.field input:focus, .field select:focus, .field textarea:focus{border-color:var(--sky);}
+.field textarea{resize:none; min-height:64px;}
+.icon-picker{display:flex; flex-wrap:wrap; gap:8px;}
+.icon-opt{
+  width:46px; height:46px; border-radius:12px; background:var(--cream); display:flex; align-items:center; justify-content:center;
+  font-size:22px; border:2.5px solid transparent;
+}
+.icon-opt.sel{border-color:var(--grape); background:#fff;}
+.chip-select{display:flex; flex-wrap:wrap; gap:8px;}
+.chip-opt{
+  padding:9px 16px; border-radius:999px; background:var(--cream); font-weight:700; font-size:14px; border:2px solid transparent;
+}
+.chip-opt.sel{background:var(--ink); color:#fff;}
+
+/* Adult lists / rows */
+.list-row{
+  display:flex; align-items:center; gap:14px; background:#fff; border-radius:var(--radius-sm); padding:14px 16px; box-shadow:var(--shadow);
+}
+.list-row .lr-main{flex:1; min-width:0;}
+.list-row .lr-title{font-family:var(--font-display); font-weight:800; font-size:16px;}
+.list-row .lr-sub{font-size:13px; color:var(--ink-soft); margin-top:2px;}
+.stack{display:flex; flex-direction:column; gap:12px;}
+
+.empty-state{display:flex; flex-direction:column; align-items:center; gap:10px; padding:40px 20px; text-align:center; color:var(--ink-soft);}
+.empty-state .ei{font-size:44px;}
+
+/* Adult dashboard */
+.dash-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:16px; margin-top:18px;}
+.dash-tile{
+  background:#fff; border-radius:var(--radius-md); padding:20px; box-shadow:var(--shadow); text-align:left;
+  display:flex; flex-direction:column; gap:10px; min-height:120px;
+}
+.dash-tile .dt-icon{font-size:28px;}
+.dash-tile .dt-title{font-family:var(--font-display); font-weight:800; font-size:17px;}
+.dash-tile .dt-sub{font-size:12px; color:var(--ink-soft);}
+
+.filter-row{display:flex; gap:8px; overflow-x:auto; padding-bottom:4px;}
+.filter-row .chip-opt{flex-shrink:0;}
+
+@media (max-width:600px){
+  .stat-row{grid-template-columns:repeat(3,1fr); gap:8px;}
+  .dash-grid{grid-template-columns:1fr;}
+  .grid-quests{grid-template-columns:1fr 1fr;}
+}
+@media (orientation:portrait) and (max-width:900px){
+  .grid-quests{grid-template-columns:repeat(2,1fr);}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============================================================ SETUP: WELCOME ============================================================ -->
+  <section class="screen" data-screen="setup-welcome">
+    <div class="center-col">
+      <div class="jar-wrap"><svg class="jar-svg" viewBox="0 0 180 220"><ellipse cx="90" cy="200" rx="60" ry="14" fill="rgba(58,51,88,0.08)"/><path d="M40 40 Q40 20 60 20 L120 20 Q140 20 140 40 L140 170 Q140 195 115 195 L65 195 Q40 195 40 170 Z" fill="#fff" stroke="var(--line)" stroke-width="3"/><clipPath id="jarClipW"><path d="M43 42 Q43 23 60 23 L120 23 Q137 23 137 42 L137 170 Q137 192 115 192 L65 192 Q43 192 43 170 Z"/></clipPath><rect id="jarFillW" class="jar-fill" x="43" y="60" width="94" height="132" fill="url(#gradSun)" clip-path="url(#jarClipW)"/><defs><linearGradient id="gradSun" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FFDE7A"/><stop offset="100%" stop-color="#FFC93C"/></linearGradient></defs></svg><div class="jar-face">🌞</div></div>
+      <h1 style="font-size:32px;">Welcome to<br>Play Time Quests!</h1>
+      <p style="color:var(--ink-soft); font-size:16px; max-width:340px;">Let's get set up. First, tell us the grown-up in charge, then pick a secret PIN to keep quests fair.</p>
+      <button class="btn btn-grape btn-lg" id="btnStartSetup">Let's Go 🚀</button>
+    </div>
+  </section>
+
+  <!-- ============================================================ SETUP: CREATE OWNER + PIN ============================================================ -->
+  <section class="screen" data-screen="setup-owner">
+    <div class="topbar"><button class="icon-btn" id="setupOwnerBack">←</button><div class="spacer"></div></div>
+    <div class="center-col" style="max-width:420px; margin:0 auto;">
+      <h1 style="font-size:26px;">Create Your Grown-Up Profile</h1>
+      <div class="field" style="width:100%;">
+        <label>Your Name</label>
+        <input type="text" id="ownerName" placeholder="e.g. Mom, Dad, Big Sister" maxlength="24">
+      </div>
+      <div class="field" style="width:100%;">
+        <label>Child's Name</label>
+        <input type="text" id="childName" placeholder="e.g. Lily" maxlength="24">
+      </div>
+      <p style="color:var(--ink-soft); font-size:14px;">Next you'll set a 4-digit Parent PIN. Keep it secret from the kiddo!</p>
+      <button class="btn btn-sky btn-lg btn-block" id="btnOwnerNext">Continue</button>
+    </div>
+  </section>
+
+  <!-- ============================================================ SETUP: SET PIN (also reused for changing PIN) ============================================================ -->
+  <section class="screen" data-screen="setup-pin">
+    <div class="topbar"><button class="icon-btn" id="setupPinBack">←</button><div class="spacer"></div></div>
+    <div class="center-col" style="max-width:380px; margin:0 auto;">
+      <h1 style="font-size:24px;" id="pinSetupTitle">Create a 4-Digit PIN</h1>
+      <p style="color:var(--ink-soft); font-size:14px;" id="pinSetupSub">This keeps grown-up tools safe.</p>
+      <div class="pin-dots" id="pinDotsCreate"></div>
+      <div class="error-text" id="pinCreateError"></div>
+      <div class="pin-pad" id="padCreate"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ KID HOME ============================================================ -->
+  <section class="screen" data-screen="kid-home">
+    <div class="scroll" style="flex:1;">
+      <div class="topbar">
+        <div class="app-mark">
+          <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="var(--sunshine)"/><circle cx="20" cy="20" r="9" fill="#fff"/></svg>
+          <div class="title-block"><span class="eyebrow" id="kidGreetingName">Hi!</span><h1 style="font-size:20px;">My Play Time</h1></div>
+        </div>
+        <div class="row">
+          <div class="streak-chip"><span>🔥</span><span id="streakCount">0</span></div>
+          <button class="icon-btn" id="btnAdultDoor" title="Adult Mode">🔒</button>
+        </div>
+      </div>
+
+      <div class="jar-wrap">
+        <svg class="jar-svg" viewBox="0 0 180 220">
+          <ellipse cx="90" cy="200" rx="60" ry="14" fill="rgba(58,51,88,0.08)"/>
+          <path d="M40 40 Q40 20 60 20 L120 20 Q140 20 140 40 L140 170 Q140 195 115 195 L65 195 Q40 195 40 170 Z" fill="#fff" stroke="var(--line)" stroke-width="3"/>
+          <clipPath id="jarClip"><path d="M43 42 Q43 23 60 23 L120 23 Q137 23 137 42 L137 170 Q137 192 115 192 L65 192 Q43 192 43 170 Z"/></clipPath>
+          <rect id="jarFill" class="jar-fill" x="43" y="192" width="94" height="0" fill="url(#gradSun2)" clip-path="url(#jarClip)"/>
+          <defs><linearGradient id="gradSun2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#FFDE7A"/><stop offset="100%" stop-color="#FFC93C"/></linearGradient></defs>
+        </svg>
+        <div class="jar-face">🌞</div>
+        <div class="jar-readout"><span class="num" id="jarTodayNum">0</span><span class="lbl">minutes today</span></div>
+      </div>
+
+      <div class="stat-row">
+        <div class="stat-card"><div class="n" id="statToday">0</div><div class="l">Today</div></div>
+        <div class="stat-card"><div class="n" id="statWeek">0</div><div class="l">This Week</div></div>
+        <div class="stat-card"><div class="n" id="statTotal">0</div><div class="l">Total Ever</div></div>
+      </div>
+
+      <div id="missionBannerWrap"></div>
+
+      <div class="section-title"><h2>My Quests 🎯</h2></div>
+      <div class="grid grid-quests" id="questGrid"></div>
+
+      <div style="height:110px;"></div>
+    </div>
+
+    <div class="tabbar" style="position:absolute; left:20px; right:20px; bottom:env(safe-area-inset-bottom,16px);">
+      <button class="tab active" data-kidtab="home"><span class="ti">🏠</span>Home</button>
+      <button class="tab" data-kidtab="waiting"><span class="ti">⏳</span>Waiting <span id="waitingBadge" class="hidden"></span></button>
+      <button class="tab" data-kidtab="achieve"><span class="ti">🏆</span>Awards</button>
+    </div>
+  </section>
+
+  <!-- ============================================================ KID: ASK AN ADULT ============================================================ -->
+  <section class="screen" data-screen="kid-ask">
+    <div class="topbar"><button class="icon-btn" id="kidAskBack">←</button><div class="spacer"></div></div>
+    <div class="scroll" style="flex:1;">
+      <div class="center-col" style="padding-top:0;">
+        <div style="font-size:60px;" id="askQuestIcon">⭐</div>
+        <h1 style="font-size:24px;" id="askQuestName">Quest</h1>
+        <p style="color:var(--ink-soft);" id="askQuestReward"></p>
+      </div>
+      <div class="section-title"><h2 style="font-size:18px;">Who's Here to Help?</h2></div>
+      <div class="stack" id="askAdultList"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ KID: WAITING LIST ============================================================ -->
+  <section class="screen" data-screen="kid-waiting">
+    <div class="topbar"><button class="icon-btn" id="kidWaitingBack">←</button><div class="title-block"><h1 style="font-size:20px;">Waiting for Approval ⏳</h1></div><div class="spacer"></div></div>
+    <div class="scroll" style="flex:1;"><div class="stack" id="waitingList"></div></div>
+  </section>
+
+  <!-- ============================================================ KID: ACHIEVEMENTS ============================================================ -->
+  <section class="screen" data-screen="kid-achieve">
+    <div class="topbar"><button class="icon-btn" id="kidAchieveBack">←</button><div class="title-block"><h1 style="font-size:20px;">My Awards 🏆</h1></div><div class="spacer"></div></div>
+    <div class="scroll" style="flex:1;"><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));" id="achieveGrid"></div></div>
+  </section>
+
+  <!-- ============================================================ ADULT: LOGIN ============================================================ -->
+  <section class="screen" data-screen="adult-login">
+    <div class="topbar"><button class="icon-btn" id="adultLoginBack">←</button><div class="spacer"></div></div>
+    <div class="center-col" style="max-width:420px; margin:0 auto;">
+      <h1 style="font-size:24px;">Grown-Up Sign In</h1>
+      <p style="color:var(--ink-soft); font-size:14px;">Choose who you are</p>
+      <div class="stack" id="adultLoginList" style="width:100%;"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ ADULT: HOME DASHBOARD ============================================================ -->
+  <section class="screen" data-screen="adult-home">
+    <div class="scroll" style="flex:1;">
+      <div class="topbar">
+        <div class="title-block"><span class="eyebrow">Adult Mode</span><h1 style="font-size:22px;" id="adultHomeGreeting">Dashboard</h1></div>
+        <button class="btn btn-outline" id="btnExitAdult">Exit</button>
+      </div>
+      <div class="stat-row">
+        <div class="stat-card"><div class="n" id="aStatToday">0</div><div class="l">Earned Today</div></div>
+        <div class="stat-card"><div class="n" id="aStatWeek">0</div><div class="l">Earned Week</div></div>
+        <div class="stat-card"><div class="n" id="aStatTotal">0</div><div class="l">Lifetime</div></div>
+      </div>
+      <div class="dash-grid">
+        <button class="dash-tile" data-adulttile="pending"><div class="dt-icon">📝</div><div class="dt-title">Pending Approvals</div><div class="dt-sub" id="pendingSub">Nothing waiting</div></button>
+        <button class="dash-tile" data-adulttile="quests"><div class="dt-icon">🗂️</div><div class="dt-title">Manage Quests</div><div class="dt-sub">Create, edit, pause</div></button>
+        <button class="dash-tile" data-adulttile="adults" id="tileAdults"><div class="dt-icon">👪</div><div class="dt-title">Manage Adults</div><div class="dt-sub">Permissions & PINs</div></button>
+        <button class="dash-tile" data-adulttile="history"><div class="dt-icon">📊</div><div class="dt-title">History & Reports</div><div class="dt-sub">Filter & export</div></button>
+        <button class="dash-tile" data-adulttile="minutes"><div class="dt-icon">⏱️</div><div class="dt-title">Adjust Minutes</div><div class="dt-sub">Add or correct time</div></button>
+        <button class="dash-tile" data-adulttile="settings"><div class="dt-icon">⚙️</div><div class="dt-title">Settings</div><div class="dt-sub">PIN, reset, backup</div></button>
+      </div>
+      <div style="height:40px;"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ ADULT: PENDING APPROVALS ============================================================ -->
+  <section class="screen" data-screen="adult-pending">
+    <div class="topbar"><button class="icon-btn" data-back-adult>←</button><div class="title-block"><h1 style="font-size:20px;">Pending Approvals</h1></div><div class="spacer"></div></div>
+    <div class="scroll" style="flex:1;"><div class="stack" id="adultPendingList"></div></div>
+  </section>
+
+  <!-- ============================================================ ADULT: QUESTS LIST ============================================================ -->
+  <section class="screen" data-screen="adult-quests">
+    <div class="topbar"><button class="icon-btn" data-back-adult>←</button><div class="title-block"><h1 style="font-size:20px;">Manage Quests</h1></div><button class="icon-btn" id="btnNewQuest">➕</button></div>
+    <div class="scroll" style="flex:1;"><div class="stack" id="adultQuestList"></div></div>
+  </section>
+
+  <!-- ============================================================ ADULT: QUEST EDITOR ============================================================ -->
+  <section class="screen" data-screen="adult-quest-editor">
+    <div class="topbar"><button class="icon-btn" id="questEditorBack">←</button><div class="title-block"><h1 style="font-size:20px;" id="questEditorTitle">New Quest</h1></div><div class="spacer"></div></div>
+    <div class="scroll" style="flex:1;">
+      <div class="stack" style="max-width:520px;">
+        <div class="field"><label>Quest Name</label><input type="text" id="qfName" maxlength="30" placeholder="e.g. Clean Room"></div>
+        <div class="field"><label>Description</label><textarea id="qfDesc" maxlength="80" placeholder="A short friendly description"></textarea></div>
+        <div class="field"><label>Icon</label><div class="icon-picker" id="qfIconPicker"></div></div>
+        <div class="field"><label>Reward Minutes</label><input type="number" id="qfReward" min="1" max="180" value="15"></div>
+        <div class="field"><label>Difficulty</label><div class="chip-select" id="qfDifficulty">
+          <button class="chip-opt" data-val="Easy">Easy</button><button class="chip-opt" data-val="Medium">Medium</button><button class="chip-opt" data-val="Hard">Hard</button>
+        </div></div>
+        <div class="field"><label>Category</label><div class="chip-select" id="qfCategory"></div></div>
+        <div class="field"><label>Which Adults Can Approve?</label><div class="chip-select" id="qfAdults"></div></div>
+        <div class="field"><label>Status</label><div class="chip-select" id="qfStatus">
+          <button class="chip-opt" data-val="active">Active</button><button class="chip-opt" data-val="paused">Paused</button>
+        </div></div>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn btn-grass btn-block" id="btnSaveQuest">Save Quest</button>
+        </div>
+        <button class="btn btn-outline btn-block" id="btnDeleteQuest">Delete Quest</button>
+      </div>
+      <div style="height:40px;"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ ADULT: ADULTS LIST ============================================================ -->
+  <section class="screen" data-screen="adult-adults">
+    <div class="topbar"><button class="icon-btn" data-back-adult>←</button><div class="title-block"><h1 style="font-size:20px;">Manage Adults</h1></div><button class="icon-btn" id="btnNewAdult">➕</button></div>
+    <div class="scroll" style="flex:1;"><div class="stack" id="adultAdultList"></div></div>
+  </section>
+
+  <!-- ============================================================ ADULT: ADULT EDITOR ============================================================ -->
+  <section class="screen" data-screen="adult-adult-editor">
+    <div class="topbar"><button class="icon-btn" id="adultEditorBack">←</button><div class="title-block"><h1 style="font-size:20px;" id="adultEditorTitle">New Adult</h1></div><div class="spacer"></div></div>
+    <div class="scroll" style="flex:1;">
+      <div class="stack" style="max-width:480px;">
+        <div class="field"><label>Name</label><input type="text" id="afName" maxlength="24"></div>
+        <div class="field"><label>Avatar</label><div class="icon-picker" id="afIconPicker"></div></div>
+        <div class="field"><label>Permission Level</label><div class="chip-select" id="afPermission">
+          <button class="chip-opt" data-val="full">Full Access</button>
+          <button class="chip-opt" data-val="approve-all">Approve Quests Only</button>
+          <button class="chip-opt" data-val="approve-selected">Approve Selected Quests</button>
+          <button class="chip-opt" data-val="manage-quests">Manage Quests</button>
+          <button class="chip-opt" data-val="view-reports">View Reports</button>
+        </div></div>
+        <div class="field" id="afPinField"><label>4-Digit PIN</label><input type="text" inputmode="numeric" id="afPin" maxlength="4" placeholder="••••"></div>
+        <button class="btn btn-grass btn-block" id="btnSaveAdult">Save Adult</button>
+        <button class="btn btn-outline btn-block" id="btnDeleteAdult">Remove Adult</button>
+      </div>
+      <div style="height:40px;"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ ADULT: HISTORY / REPORTS ============================================================ -->
+  <section class="screen" data-screen="adult-history">
+    <div class="topbar"><button class="icon-btn" data-back-adult>←</button><div class="title-block"><h1 style="font-size:20px;">History & Reports</h1></div><button class="icon-btn" id="btnExportHistory">⬇️</button></div>
+    <div class="filter-row" style="margin-bottom:14px;">
+      <button class="chip-opt sel" data-hfilter="today">Today</button>
+      <button class="chip-opt" data-hfilter="week">Week</button>
+      <button class="chip-opt" data-hfilter="month">Month</button>
+      <button class="chip-opt" data-hfilter="all">All Time</button>
+    </div>
+    <div class="scroll" style="flex:1;"><div class="stack" id="historyList"></div></div>
+  </section>
+
+  <!-- ============================================================ ADULT: ADJUST MINUTES ============================================================ -->
+  <section class="screen" data-screen="adult-minutes">
+    <div class="topbar"><button class="icon-btn" data-back-adult>←</button><div class="title-block"><h1 style="font-size:20px;">Adjust Minutes</h1></div><div class="spacer"></div></div>
+    <div class="scroll" style="flex:1;">
+      <div class="stack" style="max-width:440px;">
+        <p style="color:var(--ink-soft); font-size:14px;">Use this to fix mistakes or add bonus minutes by hand.</p>
+        <div class="field"><label>Minutes</label><input type="number" id="manualMinutes" value="10" min="1" max="600"></div>
+        <div class="field"><label>Reason (optional)</label><input type="text" id="manualReason" maxlength="40" placeholder="e.g. Extra help with dishes"></div>
+        <div class="row">
+          <button class="btn btn-grass btn-block" id="btnManualAdd">➕ Add Minutes</button>
+        </div>
+        <button class="btn btn-outline btn-block" id="btnManualRemove">➖ Remove Minutes</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ ADULT: SETTINGS ============================================================ -->
+  <section class="screen" data-screen="adult-settings">
+    <div class="topbar"><button class="icon-btn" data-back-adult>←</button><div class="title-block"><h1 style="font-size:20px;">Settings</h1></div><div class="spacer"></div></div>
+    <div class="scroll" style="flex:1;">
+      <div class="stack" style="max-width:480px;">
+        <div class="card stack">
+          <div class="field"><label>Child's Name</label><input type="text" id="settingsChildName" maxlength="24"></div>
+          <button class="btn btn-sky btn-block" id="btnSaveChildName">Save Name</button>
+        </div>
+        <div class="card stack">
+          <div class="eyebrow">Parent PIN</div>
+          <button class="btn btn-ghost btn-block" id="btnChangePin">Change Parent PIN</button>
+        </div>
+        <div class="card stack">
+          <div class="eyebrow">Daily Totals</div>
+          <button class="btn btn-ghost btn-block" id="btnResetToday">Reset Today's Total</button>
+        </div>
+        <div class="card stack">
+          <div class="eyebrow">Backup</div>
+          <button class="btn btn-ghost btn-block" id="btnExportData">Export All Data (.json)</button>
+        </div>
+        <div class="card stack">
+          <div class="eyebrow">Danger Zone</div>
+          <button class="btn btn-danger btn-block" id="btnResetApp">Erase & Reset App</button>
+        </div>
+      </div>
+      <div style="height:40px;"></div>
+    </div>
+  </section>
+
+</div>
+
+<!-- ============================================================ OVERLAY: PIN ENTRY (generic, used for approvals/login) ============================================================ -->
+<div class="overlay" id="overlayPinEntry">
+  <div class="modal">
+    <h2 id="pinEntryTitle" style="text-align:center;">Enter PIN</h2>
+    <p style="text-align:center; color:var(--ink-soft);" id="pinEntrySub"></p>
+    <div class="pin-dots" id="pinDotsEntry"></div>
+    <div class="error-text" id="pinEntryError"></div>
+    <div class="pin-pad" id="padEntry"></div>
+    <button class="btn btn-outline btn-block" id="btnCancelPinEntry">Cancel</button>
+  </div>
+</div>
+
+<!-- ============================================================ OVERLAY: MATH CHALLENGE ============================================================ -->
+<div class="overlay" id="overlayMath">
+  <div class="modal">
+    <h2 style="text-align:center;">Grown-Up Check 🧮</h2>
+    <p style="text-align:center; color:var(--ink-soft);">Solve this to prove you're the grown-up.</p>
+    <div class="math-box">
+      <div class="expr" id="mathExpr"></div>
+      <input class="math-input" id="mathAnswer" type="number" inputmode="numeric" placeholder="?">
+    </div>
+    <div class="error-text" id="mathError"></div>
+    <button class="btn btn-grape btn-block" id="btnMathSubmit">Continue</button>
+    <button class="btn btn-outline btn-block" id="btnMathCancel">Cancel</button>
+  </div>
+</div>
+
+<!-- ============================================================ OVERLAY: CELEBRATION ============================================================ -->
+<div class="overlay" id="overlayCelebrate">
+  <div class="modal" style="text-align:center;">
+    <div style="font-size:64px;" id="celebrateIcon">🎉</div>
+    <h2 id="celebrateTitle">Great Job!</h2>
+    <p id="celebrateBody" style="color:var(--ink-soft);"></p>
+    <button class="btn btn-grass btn-block" id="btnCelebrateClose">Yay!</button>
+  </div>
+</div>
+
+<!-- ============================================================ OVERLAY: CONFIRM ============================================================ -->
+<div class="overlay" id="overlayConfirm">
+  <div class="modal">
+    <h2 id="confirmTitle">Are you sure?</h2>
+    <p id="confirmBody" style="color:var(--ink-soft);"></p>
+    <div class="row">
+      <button class="btn btn-outline btn-block" id="btnConfirmNo">Cancel</button>
+      <button class="btn btn-danger btn-block" id="btnConfirmYes">Yes</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================================================================================
+   PLAY TIME QUESTS — main application script
+   Sections:
+     1. Storage + Data Model
+     2. Utilities (dates, hashing, ids)
+     3. Screen / Navigation helpers
+     4. PIN pad + Math challenge + generic modals
+     5. Kid Mode rendering
+     6. Kid Mode actions (ask adult, approvals list)
+     7. Adult Mode auth + dashboard
+     8. Quest management (CRUD)
+     9. Adult management (CRUD)
+     10. Approval flow (math + pin)
+     11. History / Reports / Export
+     12. Manual minute adjustment
+     13. Settings (pin change, reset, backup, erase)
+     14. Achievements + streak logic
+     15. Init
+================================================================================ */
+
+/* ---------------------------------------------------------------------------
+   1. STORAGE + DATA MODEL
+--------------------------------------------------------------------------- */
+const STORAGE_KEY = "ptq_data_v1";
+const DATA_VERSION = 1;
+
+const QUEST_ICONS = ["⚽","📚","🧹","🦷","🎨","🛏️","🍽️","🧺","🐶","🌱","🎵","🧩","🧦","🚲","🧽","💧","🥕","📖","🧸","🧴","🪥","🛁","🎯","🏓"];
+const ADULT_ICONS = ["👩","👨","👵","👴","🧑","👩‍🦰","👨‍🦱","🧔","👩‍🦳","👨‍🦳","🥸","👩‍🍳"];
+const CATEGORIES = ["Exercise","Reading","Helping","Cleaning","Creative","Family","Kindness","Special"];
+
+const ACHIEVEMENT_DEFS = [
+  {id:"first_quest", name:"First Quest", icon:"🌟", desc:"Complete your very first quest", check:(s)=>s.approvedCount>=1},
+  {id:"first_week", name:"First Week", icon:"📅", desc:"Reach a 7 day streak", check:(s)=>s.streak>=7},
+  {id:"hundred_minutes", name:"100 Minutes", icon:"💯", desc:"Earn 100 minutes total", check:(s)=>s.lifetime>=100},
+  {id:"ten_quests", name:"10 Quests", icon:"🔟", desc:"Complete 10 quests", check:(s)=>s.approvedCount>=10},
+  {id:"helper", name:"Helper", icon:"🤝", desc:"Complete 5 Helping quests", check:(s)=>s.catCounts.Helping>=5},
+  {id:"super_helper", name:"Super Helper", icon:"🦸", desc:"Complete 20 Helping quests", check:(s)=>s.catCounts.Helping>=20},
+  {id:"family_champion", name:"Family Champion", icon:"👨‍👩‍👧", desc:"Complete 10 Family quests", check:(s)=>s.catCounts.Family>=10},
+];
+
+function defaultQuests(){
+  return [
+    mkQuest("Play Outside","Run, jump, and have fun outside!","⚽",15,"Easy","Exercise"),
+    mkQuest("Read a Book","Read quietly for a while.","📚",15,"Easy","Reading"),
+    mkQuest("Clean My Room","Tidy up toys and clothes.","🧹",20,"Medium","Cleaning"),
+    mkQuest("Brush My Teeth","Brush morning and night.","🦷",5,"Easy","Helping"),
+    mkQuest("Draw a Picture","Make something creative.","🎨",10,"Easy","Creative"),
+    mkQuest("Set the Table","Help get ready for dinner.","🍽️",10,"Easy","Family"),
+    mkQuest("Say Something Kind","Give a compliment to someone.","💛",5,"Easy","Kindness"),
+  ];
+}
+function mkQuest(name,desc,icon,reward,diff,cat){
+  return {id:uid(),name,description:desc,icon,rewardMinutes:reward,difficulty:diff,category:cat,allowedAdults:"all",status:"active"};
+}
+
+function defaultData(){
+  return {
+    version:DATA_VERSION,
+    setupComplete:false,
+    childName:"",
+    ownerId:null,
+    adults:[],
+    quests:defaultQuests(),
+    pending:[],
+    history:[],
+    earned:{
+      todayDate: todayStr(),
+      todayMinutes:0,
+      weekStart: weekStartStr(),
+      weekMinutes:0,
+      monthStart: monthStartStr(),
+      monthMinutes:0,
+      lifetimeMinutes:0
+    },
+    streak:{count:0, lastDate:null},
+    achievements:{unlocked:[]},
+    dailyMission:{date:null, questId:null, bonusMinutes:5, claimed:false}
+  };
+}
+
+let DATA = null;
+
+function loadData(){
+  let raw;
+  try{ raw = localStorage.getItem(STORAGE_KEY); }catch(e){ raw = null; }
+  if(!raw){ DATA = defaultData(); saveData(); return; }
+  try{
+    const parsed = JSON.parse(raw);
+    DATA = migrateData(parsed);
+  }catch(e){
+    console.warn("Corrupted save detected, restoring defaults.", e);
+    DATA = defaultData();
+  }
+  saveData();
+}
+
+function migrateData(parsed){
+  const base = defaultData();
+  if(typeof parsed !== "object" || parsed===null) return base;
+  const out = deepMerge(base, parsed);
+  out.version = DATA_VERSION;
+  if(!Array.isArray(out.adults)) out.adults = [];
+  if(!Array.isArray(out.quests)) out.quests = base.quests;
+  if(!Array.isArray(out.pending)) out.pending = [];
+  if(!Array.isArray(out.history)) out.history = [];
+  if(!Array.isArray(out.achievements.unlocked)) out.achievements.unlocked = [];
+  return out;
+}
+
+function deepMerge(base, incoming){
+  if(Array.isArray(base)) return Array.isArray(incoming)? incoming : base;
+  if(typeof base === "object" && base !== null){
+    const result = {...base};
+    if(typeof incoming === "object" && incoming !== null){
+      for(const k of Object.keys(base)){
+        result[k] = deepMerge(base[k], incoming[k]);
+      }
+    }
+    return result;
+  }
+  return (incoming===undefined || incoming===null) ? base : incoming;
+}
+
+function saveData(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(DATA));
+  }catch(e){
+    console.error("Save failed", e);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   2. UTILITIES
+--------------------------------------------------------------------------- */
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+function todayStr(){ const d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+function pad(n){ return n<10?"0"+n:""+n; }
+function weekStartStr(){
+  const d=new Date(); const day=d.getDay(); const diff=(day===0?6:day-1); // Monday start
+  d.setDate(d.getDate()-diff); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+}
+function monthStartStr(){ const d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-01"; }
+function nowTimeStr(){ const d=new Date(); let h=d.getHours(); const m=pad(d.getMinutes()); const ap=h>=12?"PM":"AM"; h=h%12; if(h===0)h=12; return h+":"+m+" "+ap; }
+
+async function sha256(text){
+  try{
+    const enc = new TextEncoder().encode(text);
+    const buf = await crypto.subtle.digest("SHA-256", enc);
+    return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
+  }catch(e){
+    // fallback simple hash if subtle crypto unavailable
+    let h=0; for(let i=0;i<text.length;i++){ h=(h*31+text.charCodeAt(i))|0; }
+    return "fb"+h;
+  }
+}
+function randSalt(){ return Math.random().toString(36).slice(2,10); }
+async function hashPin(pin, salt){ return await sha256(salt+":"+pin); }
+
+function ensureRollover(){
+  const t = todayStr(), ws = weekStartStr(), ms = monthStartStr();
+  const e = DATA.earned;
+  if(e.todayDate !== t){ e.todayDate = t; e.todayMinutes = 0; }
+  if(e.weekStart !== ws){ e.weekStart = ws; e.weekMinutes = 0; }
+  if(e.monthStart !== ms){ e.monthStart = ms; e.monthMinutes = 0; }
+  // streak decay: if last active date isn't today or yesterday, reset streak
+  if(DATA.streak.lastDate){
+    const last = new Date(DATA.streak.lastDate);
+    const diffDays = Math.round((new Date(t)-last)/86400000);
+    if(diffDays>1) DATA.streak.count = 0;
+  }
+  // daily mission rotation
+  if(DATA.dailyMission.date !== t){
+    const activeQuests = DATA.quests.filter(q=>q.status==="active");
+    if(activeQuests.length){
+      const pick = activeQuests[Math.floor(Math.random()*activeQuests.length)];
+      DATA.dailyMission = {date:t, questId:pick.id, bonusMinutes:5, claimed:false};
+    }else{
+      DATA.dailyMission = {date:t, questId:null, bonusMinutes:5, claimed:false};
+    }
+  }
+  saveData();
+}
+
+/* ---------------------------------------------------------------------------
+   3. SCREEN / NAVIGATION
+--------------------------------------------------------------------------- */
+function showScreen(name){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active", s.dataset.screen===name));
+  window.scrollTo(0,0);
+}
+let currentAdultActor = null; // {id, permission, name} or {isOwner:true,...}
+let kidAskQuestId = null;
+let adultQuestEditorId = null;
+let adultAdultEditorId = null;
+let historyFilter = "today";
+let pendingApprovalTarget = null; // pending request being approved
+
+/* ---------------------------------------------------------------------------
+   4. GENERIC MODALS: PIN PAD, MATH CHALLENGE, CELEBRATE, CONFIRM
+--------------------------------------------------------------------------- */
+function buildPinPad(container, onDigit, onDelete){
+  container.innerHTML = "";
+  const keys = ["1","2","3","4","5","6","7","8","9","","0","⌫"];
+  keys.forEach(k=>{
+    const btn = document.createElement("button");
+    btn.className = "pin-key";
+    if(k===""){ btn.style.visibility="hidden"; }
+    else{
+      btn.textContent = k;
+      btn.addEventListener("click", ()=>{
+        if(k==="⌫") onDelete(); else onDigit(k);
+      });
+    }
+    container.appendChild(btn);
+  });
+}
+function renderPinDots(container, len, max=4){
+  container.innerHTML = "";
+  for(let i=0;i<max;i++){
+    const d = document.createElement("div");
+    d.className = "pin-dot"+(i<len?" filled":"");
+    container.appendChild(d);
+  }
+}
+
+// --- Create PIN flow (setup + change pin) ---
+let createPinState = {stage:"first", first:"", onComplete:null};
+function startCreatePin(onComplete, title, sub){
+  createPinState = {stage:"first", first:"", onComplete};
+  document.getElementById("pinSetupTitle").textContent = title || "Create a 4-Digit PIN";
+  document.getElementById("pinSetupSub").textContent = sub || "This keeps grown-up tools safe.";
+  document.getElementById("pinCreateError").textContent = "";
+  renderPinDots(document.getElementById("pinDotsCreate"), 0);
+  buildPinPad(document.getElementById("padCreate"),
+    (digit)=>{
+      if(createPinState.stage==="first"){
+        createPinState.first += digit;
+        renderPinDots(document.getElementById("pinDotsCreate"), createPinState.first.length);
+        if(createPinState.first.length===4){
+          setTimeout(()=>{
+            createPinState.stage="confirm";
+            document.getElementById("pinSetupTitle").textContent = "Confirm Your PIN";
+            renderPinDots(document.getElementById("pinDotsCreate"), 0);
+          },180);
+        }
+      }else{
+        createPinState.confirm = (createPinState.confirm||"")+digit;
+        renderPinDots(document.getElementById("pinDotsCreate"), createPinState.confirm.length);
+        if(createPinState.confirm.length===4){
+          setTimeout(async ()=>{
+            if(createPinState.confirm===createPinState.first){
+              const salt = randSalt();
+              const hash = await hashPin(createPinState.first, salt);
+              createPinState.onComplete({hash,salt});
+            }else{
+              document.getElementById("pinCreateError").textContent = "PINs didn't match. Try again!";
+              createPinState.stage="first"; createPinState.first=""; createPinState.confirm="";
+              renderPinDots(document.getElementById("pinDotsCreate"), 0);
+              document.getElementById("pinSetupTitle").textContent = title || "Create a 4-Digit PIN";
+            }
+          },180);
+        }
+      }
+    },
+    ()=>{
+      if(createPinState.stage==="first"){
+        createPinState.first = createPinState.first.slice(0,-1);
+        renderPinDots(document.getElementById("pinDotsCreate"), createPinState.first.length);
+      }else{
+        createPinState.confirm = (createPinState.confirm||"").slice(0,-1);
+        renderPinDots(document.getElementById("pinDotsCreate"), createPinState.confirm.length);
+      }
+    }
+  );
+  showScreen("setup-pin");
+}
+
+// --- Generic PIN entry overlay (verify existing pin) ---
+let pinEntryState = {value:"", verify:null, onSuccess:null};
+function openPinEntry({title, sub, verify, onSuccess}){
+  pinEntryState = {value:"", verify, onSuccess};
+  document.getElementById("pinEntryTitle").textContent = title || "Enter PIN";
+  document.getElementById("pinEntrySub").textContent = sub || "";
+  document.getElementById("pinEntryError").textContent = "";
+  renderPinDots(document.getElementById("pinDotsEntry"), 0);
+  buildPinPad(document.getElementById("padEntry"),
+    async (digit)=>{
+      if(pinEntryState.value.length>=4) return;
+      pinEntryState.value += digit;
+      renderPinDots(document.getElementById("pinDotsEntry"), pinEntryState.value.length);
+      if(pinEntryState.value.length===4){
+        const ok = await pinEntryState.verify(pinEntryState.value);
+        if(ok){
+          closeOverlay("overlayPinEntry");
+          pinEntryState.onSuccess();
+        }else{
+          document.getElementById("pinEntryError").textContent = "That PIN isn't right. Try again.";
+          pinEntryState.value = "";
+          setTimeout(()=>renderPinDots(document.getElementById("pinDotsEntry"), 0), 300);
+        }
+      }
+    },
+    ()=>{
+      pinEntryState.value = pinEntryState.value.slice(0,-1);
+      renderPinDots(document.getElementById("pinDotsEntry"), pinEntryState.value.length);
+    }
+  );
+  openOverlay("overlayPinEntry");
+}
+document.getElementById("btnCancelPinEntry").addEventListener("click", ()=>closeOverlay("overlayPinEntry"));
+
+function openOverlay(id){ document.getElementById(id).classList.add("active"); }
+function closeOverlay(id){ document.getElementById(id).classList.remove("active"); }
+
+// --- Math challenge ---
+let mathState = {answer:0, onSuccess:null};
+function openMathChallenge(onSuccess){
+  const types = ["mul","sub","add"];
+  const type = types[Math.floor(Math.random()*types.length)];
+  let a,b,expr,answer;
+  if(type==="mul"){ a=12+Math.floor(Math.random()*38); b=4+Math.floor(Math.random()*6); expr=`${a} × ${b}`; answer=a*b; }
+  else if(type==="sub"){ a=100+Math.floor(Math.random()*100); b=20+Math.floor(Math.random()*80); if(b>=a){ [a,b]=[a+50,b]; } expr=`${a} − ${b}`; answer=a-b; }
+  else{ a=30+Math.floor(Math.random()*60); b=30+Math.floor(Math.random()*60); expr=`${a} + ${b}`; answer=a+b; }
+  mathState = {answer, onSuccess};
+  document.getElementById("mathExpr").textContent = expr;
+  document.getElementById("mathAnswer").value = "";
+  document.getElementById("mathError").textContent = "";
+  openOverlay("overlayMath");
+  setTimeout(()=>document.getElementById("mathAnswer").focus(), 200);
+}
+document.getElementById("btnMathSubmit").addEventListener("click", ()=>{
+  const val = parseInt(document.getElementById("mathAnswer").value,10);
+  if(val===mathState.answer){
+    closeOverlay("overlayMath");
+    mathState.onSuccess();
+  }else{
+    document.getElementById("mathError").textContent = "Not quite. Try again!";
+  }
+});
+document.getElementById("btnMathCancel").addEventListener("click", ()=>closeOverlay("overlayMath"));
+
+function celebrate(icon, title, body){
+  document.getElementById("celebrateIcon").textContent = icon;
+  document.getElementById("celebrateTitle").textContent = title;
+  document.getElementById("celebrateBody").textContent = body;
+  openOverlay("overlayCelebrate");
+}
+document.getElementById("btnCelebrateClose").addEventListener("click", ()=>closeOverlay("overlayCelebrate"));
+
+function confirmDialog(title, body, onYes){
+  document.getElementById("confirmTitle").textContent = title;
+  document.getElementById("confirmBody").textContent = body;
+  openOverlay("overlayConfirm");
+  const yesBtn = document.getElementById("btnConfirmYes");
+  const noBtn = document.getElementById("btnConfirmNo");
+  const cleanup = ()=>{ yesBtn.replaceWith(yesBtn.cloneNode(true)); noBtn.replaceWith(noBtn.cloneNode(true)); };
+  cleanup();
+  document.getElementById("btnConfirmYes").addEventListener("click", ()=>{ closeOverlay("overlayConfirm"); onYes(); });
+  document.getElementById("btnConfirmNo").addEventListener("click", ()=>closeOverlay("overlayConfirm"));
+}
+
+/* ---------------------------------------------------------------------------
+   5. KID MODE RENDERING
+--------------------------------------------------------------------------- */
+function renderKidHome(){
+  ensureRollover();
+  document.getElementById("kidGreetingName").textContent = "Hi, "+(DATA.childName||"friend")+"!";
+  document.getElementById("streakCount").textContent = DATA.streak.count;
+  document.getElementById("statToday").textContent = DATA.earned.todayMinutes;
+  document.getElementById("statWeek").textContent = DATA.earned.weekMinutes;
+  document.getElementById("statTotal").textContent = DATA.earned.lifetimeMinutes;
+  document.getElementById("jarTodayNum").textContent = DATA.earned.todayMinutes;
+
+  const pct = Math.max(0, Math.min(100, (DATA.earned.todayMinutes/60)*100));
+  const fillH = 132*(pct/100);
+  const fill = document.getElementById("jarFill");
+  fill.setAttribute("y", 192-fillH);
+  fill.setAttribute("height", fillH);
+
+  // mission banner
+  const mb = document.getElementById("missionBannerWrap");
+  if(DATA.dailyMission.questId && !DATA.dailyMission.claimed){
+    const q = DATA.quests.find(x=>x.id===DATA.dailyMission.questId);
+    if(q){
+      mb.innerHTML = `<div class="mission-banner"><div class="micon">🌈</div><div class="mtext"><div class="mtitle">Daily Mission</div><div class="mname">${escapeHtml(q.name)}</div></div><div class="mbonus">+${DATA.dailyMission.bonusMinutes} bonus</div></div>`;
+    }else{ mb.innerHTML=""; }
+  }else{ mb.innerHTML=""; }
+
+  // waiting badge
+  const waitingCount = DATA.pending.length;
+  const badge = document.getElementById("waitingBadge");
+  if(waitingCount>0){ badge.textContent = waitingCount; badge.classList.remove("hidden"); badge.className="badge-count"; }
+  else{ badge.classList.add("hidden"); }
+
+  // quest grid
+  const grid = document.getElementById("questGrid");
+  grid.innerHTML = "";
+  const activeQuests = DATA.quests.filter(q=>q.status!=="deleted");
+  if(activeQuests.length===0){
+    grid.innerHTML = `<div class="empty-state"><div class="ei">🌱</div><p>No quests yet! Ask a grown-up to add some.</p></div>`;
+  }
+  activeQuests.forEach(q=>{
+    const isPending = DATA.pending.some(p=>p.questId===q.id);
+    const card = document.createElement("button");
+    card.className = "quest-card"+(q.status==="paused"?" paused":"")+(isPending?" waiting":"");
+    card.disabled = q.status==="paused" || isPending;
+    card.innerHTML = `<div class="qicon">${q.icon}</div><div class="qname">${escapeHtml(q.name)}</div><div class="qdesc">${escapeHtml(q.description||"")}</div><div class="qreward">+${q.rewardMinutes} minutes</div>`;
+    card.addEventListener("click", ()=>{ if(!card.disabled) openAskAdult(q.id); });
+    grid.appendChild(card);
+  });
+}
+function escapeHtml(str){
+  const d = document.createElement("div"); d.textContent = str||""; return d.innerHTML;
+}
+
+/* ---------------------------------------------------------------------------
+   6. KID MODE ACTIONS
+--------------------------------------------------------------------------- */
+function openAskAdult(questId){
+  kidAskQuestId = questId;
+  const q = DATA.quests.find(x=>x.id===questId);
+  if(!q) return;
+  document.getElementById("askQuestIcon").textContent = q.icon;
+  document.getElementById("askQuestName").textContent = q.name;
+  document.getElementById("askQuestReward").textContent = `Reward: +${q.rewardMinutes} minutes`;
+  const list = document.getElementById("askAdultList");
+  list.innerHTML = "";
+  const eligible = getEligibleAdultsForQuest(q);
+  if(eligible.length===0){
+    list.innerHTML = `<div class="empty-state"><div class="ei">🙋</div><p>No grown-ups can approve this quest yet.</p></div>`;
+  }
+  eligible.forEach(a=>{
+    const row = document.createElement("button");
+    row.className = "list-row";
+    row.innerHTML = `<div class="avatar" style="background:var(--sky);">${a.icon}</div><div class="lr-main"><div class="lr-title">${escapeHtml(a.name)}</div></div><div>➡️</div>`;
+    row.addEventListener("click", ()=>submitQuestRequest(q, a));
+    list.appendChild(row);
+  });
+  showScreen("kid-ask");
+}
+function getEligibleAdultsForQuest(q){
+  return DATA.adults.filter(a=>{
+    if(q.allowedAdults==="all") return true;
+    if(Array.isArray(q.allowedAdults)) return q.allowedAdults.includes(a.id);
+    return true;
+  });
+}
+function submitQuestRequest(quest, adult){
+  const req = {
+    id:uid(), questId:quest.id, questName:quest.name, questIcon:quest.icon,
+    rewardMinutes:quest.rewardMinutes, category:quest.category,
+    requestedAdultId:adult.id, requestedAdultName:adult.name,
+    requestedDate: todayStr(), requestedAt: Date.now(), status:"pending"
+  };
+  DATA.pending.push(req);
+  saveData();
+  renderKidHome();
+  showKidTab("waiting");
+  celebrate("🙌","Quest Sent!", `Go find ${adult.name} to get it approved!`);
+}
+function renderWaitingList(){
+  const list = document.getElementById("waitingList");
+  list.innerHTML = "";
+  if(DATA.pending.length===0){
+    list.innerHTML = `<div class="empty-state"><div class="ei">✨</div><p>Nothing waiting right now. Go start a quest!</p></div>`;
+    return;
+  }
+  DATA.pending.forEach(p=>{
+    const row = document.createElement("div");
+    row.className = "list-row";
+    row.innerHTML = `<div class="avatar" style="background:var(--sunshine);">${p.questIcon}</div><div class="lr-main"><div class="lr-title">${escapeHtml(p.questName)}</div><div class="lr-sub">Asked ${escapeHtml(p.requestedAdultName)} · +${p.rewardMinutes} min</div></div><button class="btn btn-sky" style="font-size:14px; padding:12px 18px;">An Adult is Here</button>`;
+    row.querySelector("button").addEventListener("click", ()=>startApproval(p));
+    list.appendChild(row);
+  });
+}
+function renderAchievements(){
+  const grid = document.getElementById("achieveGrid");
+  grid.innerHTML = "";
+  const stats = computeAchievementStats();
+  ACHIEVEMENT_DEFS.forEach(a=>{
+    const unlocked = DATA.achievements.unlocked.includes(a.id);
+    const card = document.createElement("div");
+    card.className = "card";
+    card.style.textAlign = "center";
+    card.style.opacity = unlocked?"1":".4";
+    card.innerHTML = `<div style="font-size:36px;">${a.icon}</div><div style="font-family:var(--font-display); font-weight:800; margin-top:8px;">${a.name}</div><div style="font-size:12px; color:var(--ink-soft); margin-top:4px;">${a.desc}</div>`;
+    grid.appendChild(card);
+  });
+}
+function showKidTab(tab){
+  document.querySelectorAll(".tabbar .tab").forEach(t=>t.classList.toggle("active", t.dataset.kidtab===tab));
+  if(tab==="home"){ showScreen("kid-home"); renderKidHome(); }
+  if(tab==="waiting"){ showScreen("kid-waiting"); renderWaitingList(); }
+  if(tab==="achieve"){ showScreen("kid-achieve"); renderAchievements(); }
+}
+
+/* ---------------------------------------------------------------------------
+   10. APPROVAL FLOW (math + pin) — reachable from kid waiting list or adult pending screen
+--------------------------------------------------------------------------- */
+function startApproval(pendingReq){
+  pendingApprovalTarget = pendingReq;
+  openMathChallenge(()=>{
+    // pick which adult is approving: prefer the one asked, but allow any eligible adult
+    const eligible = DATA.adults.filter(a=>canApprove(a, pendingReq));
+    if(eligible.length===0){
+      celebrate("😕","No Approver Available","Ask a grown-up to check their permissions in Adult Mode.");
+      return;
+    }
+    if(eligible.length===1){
+      requestApproverPin(eligible[0], pendingReq);
+    }else{
+      openApproverPicker(eligible, pendingReq);
+    }
+  });
+}
+function canApprove(adult, pendingReq){
+  const perm = adult.permission;
+  if(perm==="full" || perm==="approve-all") return true;
+  if(perm==="approve-selected"){
+    const q = DATA.quests.find(x=>x.id===pendingReq.questId);
+    if(!q) return false;
+    return q.allowedAdults==="all" || (Array.isArray(q.allowedAdults) && q.allowedAdults.includes(adult.id));
+  }
+  return false;
+}
+function openApproverPicker(eligible, pendingReq){
+  // reuse ask-adult style list inside a confirm-like overlay via math modal area is complex; simplest: use kid-ask screen list pattern in a temp overlay
+  document.getElementById("confirmTitle").textContent = "Which grown-up is approving?";
+  const body = document.getElementById("confirmBody");
+  body.innerHTML = "";
+  eligible.forEach(a=>{
+    const b = document.createElement("button");
+    b.className = "btn btn-ghost btn-block";
+    b.style.marginTop = "8px";
+    b.textContent = a.icon+" "+a.name;
+    b.addEventListener("click", ()=>{ closeOverlay("overlayConfirm"); requestApproverPin(a, pendingReq); });
+    body.appendChild(b);
+  });
+  document.getElementById("btnConfirmYes").classList.add("hidden");
+  document.getElementById("btnConfirmNo").textContent = "Cancel";
+  openOverlay("overlayConfirm");
+  document.getElementById("btnConfirmNo").onclick = ()=>{ closeOverlay("overlayConfirm"); document.getElementById("btnConfirmYes").classList.remove("hidden"); };
+}
+function requestApproverPin(adult, pendingReq){
+  openPinEntry({
+    title:"Enter Your PIN, "+adult.name,
+    sub:"Confirm approval",
+    verify: async (pin)=>{ const h = await hashPin(pin, adult.pinSalt); return h===adult.pinHash; },
+    onSuccess: ()=>finalizeApproval(pendingReq, adult)
+  });
+}
+function finalizeApproval(pendingReq, adult){
+  ensureRollover();
+  const q = DATA.quests.find(x=>x.id===pendingReq.questId);
+  let minutes = pendingReq.rewardMinutes;
+  let bonus = 0;
+  // daily mission bonus
+  if(DATA.dailyMission.questId===pendingReq.questId && !DATA.dailyMission.claimed && pendingReq.requestedDate===DATA.dailyMission.date){
+    bonus = DATA.dailyMission.bonusMinutes;
+    DATA.dailyMission.claimed = true;
+  }
+  const total = minutes+bonus;
+  DATA.earned.todayMinutes += total;
+  DATA.earned.weekMinutes += total;
+  DATA.earned.monthMinutes += total;
+  DATA.earned.lifetimeMinutes += total;
+
+  // streak
+  const t = todayStr();
+  if(DATA.streak.lastDate !== t){
+    DATA.streak.count = (DATA.streak.lastDate === yesterdayStr()) ? DATA.streak.count+1 : 1;
+    DATA.streak.lastDate = t;
+  }
+
+  DATA.history.unshift({
+    id:uid(), date:t, questName:pendingReq.questName, category:pendingReq.category,
+    minutes:total, approvedAdult:adult.name, time:nowTimeStr(), status:"approved"
+  });
+
+  DATA.pending = DATA.pending.filter(p=>p.id!==pendingReq.id);
+  saveData();
+  checkAchievements();
+  renderKidHome();
+  renderWaitingList();
+  const bonusMsg = bonus>0 ? ` Plus a ${bonus} minute Daily Mission bonus!` : "";
+  celebrate("🎉","Quest Approved!", `${pendingReq.questName} earned +${minutes} minutes.${bonusMsg}`);
+}
+function yesterdayStr(){ const d=new Date(); d.setDate(d.getDate()-1); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+
+/* ---------------------------------------------------------------------------
+   14. ACHIEVEMENTS
+--------------------------------------------------------------------------- */
+function computeAchievementStats(){
+  const approved = DATA.history.filter(h=>h.status==="approved");
+  const catCounts = {};
+  CATEGORIES.forEach(c=>catCounts[c]=0);
+  approved.forEach(h=>{ if(catCounts[h.category]!==undefined) catCounts[h.category]++; });
+  return {approvedCount:approved.length, lifetime:DATA.earned.lifetimeMinutes, streak:DATA.streak.count, catCounts};
+}
+function checkAchievements(){
+  const stats = computeAchievementStats();
+  let newly = [];
+  ACHIEVEMENT_DEFS.forEach(a=>{
+    if(!DATA.achievements.unlocked.includes(a.id) && a.check(stats)){
+      DATA.achievements.unlocked.push(a.id);
+      newly.push(a);
+    }
+  });
+  saveData();
+  if(newly.length>0){
+    setTimeout(()=>celebrate("🏆","Award Unlocked!", newly.map(n=>n.icon+" "+n.name).join(", ")), 900);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   7. ADULT MODE AUTH + DASHBOARD
+--------------------------------------------------------------------------- */
+function openAdultDoor(){
+  const list = document.getElementById("adultLoginList");
+  list.innerHTML = "";
+  DATA.adults.forEach(a=>{
+    const row = document.createElement("button");
+    row.className = "list-row";
+    row.innerHTML = `<div class="avatar" style="background:var(--grape); color:#fff;">${a.icon}</div><div class="lr-main"><div class="lr-title">${escapeHtml(a.name)}</div><div class="lr-sub">${permissionLabel(a.permission)}</div></div><div>🔒</div>`;
+    row.addEventListener("click", ()=>{
+      openPinEntry({
+        title:"Enter PIN",
+        sub:a.name,
+        verify: async (pin)=>{ const h = await hashPin(pin, a.pinSalt); return h===a.pinHash; },
+        onSuccess: ()=>{ currentAdultActor = a; enterAdultHome(); }
+      });
+    });
+    list.appendChild(row);
+  });
+  showScreen("adult-login");
+}
+function permissionLabel(p){
+  return {full:"Full Access","approve-all":"Approve Quests","approve-selected":"Approve Selected","manage-quests":"Manage Quests","view-reports":"View Reports"}[p] || p;
+}
+function actorCan(feature){
+  if(!currentAdultActor) return false;
+  const p = currentAdultActor.permission;
+  if(p==="full") return true;
+  if(feature==="approve") return ["approve-all","approve-selected"].includes(p);
+  if(feature==="quests") return p==="manage-quests";
+  if(feature==="reports") return p==="view-reports";
+  if(feature==="adults") return false; // only full access manages adults
+  return false;
+}
+function enterAdultHome(){
+  ensureRollover();
+  document.getElementById("adultHomeGreeting").textContent = "Hi, "+currentAdultActor.name;
+  document.getElementById("aStatToday").textContent = DATA.earned.todayMinutes;
+  document.getElementById("aStatWeek").textContent = DATA.earned.weekMinutes;
+  document.getElementById("aStatTotal").textContent = DATA.earned.lifetimeMinutes;
+  document.getElementById("pendingSub").textContent = DATA.pending.length>0 ? DATA.pending.length+" waiting" : "Nothing waiting";
+  document.getElementById("tileAdults").style.display = currentAdultActor.permission==="full" ? "flex" : "none";
+  showScreen("adult-home");
+}
+
+/* ---------------------------------------------------------------------------
+   8. QUEST MANAGEMENT
+--------------------------------------------------------------------------- */
+function renderAdultQuestList(){
+  const list = document.getElementById("adultQuestList");
+  list.innerHTML = "";
+  if(DATA.quests.length===0){
+    list.innerHTML = `<div class="empty-state"><div class="ei">🗂️</div><p>No quests yet. Tap + to add one.</p></div>`;
+    return;
+  }
+  DATA.quests.forEach(q=>{
+    const row = document.createElement("button");
+    row.className = "list-row";
+    row.innerHTML = `<div class="avatar" style="background:var(--sunshine);">${q.icon}</div><div class="lr-main"><div class="lr-title">${escapeHtml(q.name)}</div><div class="lr-sub">${q.category} · +${q.rewardMinutes} min · ${q.status==="paused"?"Paused":"Active"}</div></div><div>✎</div>`;
+    row.addEventListener("click", ()=>openQuestEditor(q.id));
+    list.appendChild(row);
+  });
+}
+function buildChipSelect(container, options, selectedVal, onSelect){
+  container.innerHTML = "";
+  options.forEach(opt=>{
+    const val = typeof opt==="object" ? opt.val : opt;
+    const label = typeof opt==="object" ? opt.label : opt;
+    const b = document.createElement("button");
+    b.className = "chip-opt"+(val===selectedVal?" sel":"");
+    b.textContent = label;
+    b.dataset.val = val;
+    b.addEventListener("click", ()=>{
+      container.querySelectorAll(".chip-opt").forEach(c=>c.classList.remove("sel"));
+      b.classList.add("sel");
+      onSelect(val);
+    });
+    container.appendChild(b);
+  });
+}
+function buildIconPicker(container, icons, selected, onSelect){
+  container.innerHTML = "";
+  icons.forEach(ic=>{
+    const b = document.createElement("button");
+    b.className = "icon-opt"+(ic===selected?" sel":"");
+    b.textContent = ic;
+    b.addEventListener("click", ()=>{
+      container.querySelectorAll(".icon-opt").forEach(c=>c.classList.remove("sel"));
+      b.classList.add("sel");
+      onSelect(ic);
+    });
+    container.appendChild(b);
+  });
+}
+let questFormState = {};
+function openQuestEditor(questId){
+  adultQuestEditorId = questId;
+  const q = questId ? DATA.quests.find(x=>x.id===questId) : null;
+  document.getElementById("questEditorTitle").textContent = q ? "Edit Quest" : "New Quest";
+  document.getElementById("qfName").value = q ? q.name : "";
+  document.getElementById("qfDesc").value = q ? q.description : "";
+  document.getElementById("qfReward").value = q ? q.rewardMinutes : 15;
+  questFormState = {icon: q? q.icon : QUEST_ICONS[0], difficulty: q? q.difficulty : "Easy", category: q? q.category : CATEGORIES[0], status: q? q.status : "active", allowedAdults: q? q.allowedAdults : "all"};
+  buildIconPicker(document.getElementById("qfIconPicker"), QUEST_ICONS, questFormState.icon, v=>questFormState.icon=v);
+  buildChipSelect(document.getElementById("qfDifficulty"), ["Easy","Medium","Hard"], questFormState.difficulty, v=>questFormState.difficulty=v);
+  buildChipSelect(document.getElementById("qfCategory"), CATEGORIES, questFormState.category, v=>questFormState.category=v);
+  buildChipSelect(document.getElementById("qfStatus"), [{val:"active",label:"Active"},{val:"paused",label:"Paused"}], questFormState.status, v=>questFormState.status=v);
+  const adultOpts = [{val:"all",label:"All Adults"}, ...DATA.adults.map(a=>({val:a.id,label:a.name}))];
+  const selVal = questFormState.allowedAdults==="all" ? "all" : "custom";
+  buildChipSelect(document.getElementById("qfAdults"), adultOpts, questFormState.allowedAdults==="all"?"all":null, v=>{
+    if(v==="all"){ questFormState.allowedAdults="all"; }
+    else{
+      if(!Array.isArray(questFormState.allowedAdults)) questFormState.allowedAdults=[];
+      const idx = questFormState.allowedAdults.indexOf(v);
+      if(idx>=0) questFormState.allowedAdults.splice(idx,1); else questFormState.allowedAdults.push(v);
+    }
+  });
+  document.getElementById("btnDeleteQuest").classList.toggle("hidden", !q);
+  showScreen("adult-quest-editor");
+}
+document.getElementById("btnSaveQuest").addEventListener("click", ()=>{
+  const name = document.getElementById("qfName").value.trim();
+  if(!name){ celebrate("✏️","Add a Name","Please give your quest a name first."); return; }
+  const reward = Math.max(1, parseInt(document.getElementById("qfReward").value,10) || 15);
+  const payload = {
+    name, description: document.getElementById("qfDesc").value.trim(),
+    icon: questFormState.icon, rewardMinutes: reward, difficulty: questFormState.difficulty,
+    category: questFormState.category, status: questFormState.status, allowedAdults: questFormState.allowedAdults
+  };
+  if(adultQuestEditorId){
+    const q = DATA.quests.find(x=>x.id===adultQuestEditorId);
+    Object.assign(q, payload);
+  }else{
+    DATA.quests.push({id:uid(), ...payload});
+  }
+  saveData();
+  renderAdultQuestList();
+  showScreen("adult-quests");
+});
+document.getElementById("btnDeleteQuest").addEventListener("click", ()=>{
+  confirmDialog("Delete this quest?","This can't be undone.", ()=>{
+    DATA.quests = DATA.quests.filter(x=>x.id!==adultQuestEditorId);
+    saveData();
+    renderAdultQuestList();
+    showScreen("adult-quests");
+  });
+});
+document.getElementById("btnNewQuest").addEventListener("click", ()=>openQuestEditor(null));
+document.getElementById("questEditorBack").addEventListener("click", ()=>showScreen("adult-quests"));
+
+/* ---------------------------------------------------------------------------
+   9. ADULT MANAGEMENT
+--------------------------------------------------------------------------- */
+function renderAdultAdultList(){
+  const list = document.getElementById("adultAdultList");
+  list.innerHTML = "";
+  DATA.adults.forEach(a=>{
+    const row = document.createElement("button");
+    row.className = "list-row";
+    row.innerHTML = `<div class="avatar" style="background:var(--grape); color:#fff;">${a.icon}</div><div class="lr-main"><div class="lr-title">${escapeHtml(a.name)}${a.id===DATA.ownerId?" (Owner)":""}</div><div class="lr-sub">${permissionLabel(a.permission)}</div></div><div>✎</div>`;
+    row.addEventListener("click", ()=>openAdultEditor(a.id));
+    list.appendChild(row);
+  });
+}
+let adultFormState = {};
+function openAdultEditor(adultId){
+  adultAdultEditorId = adultId;
+  const a = adultId ? DATA.adults.find(x=>x.id===adultId) : null;
+  document.getElementById("adultEditorTitle").textContent = a ? "Edit Adult" : "New Adult";
+  document.getElementById("afName").value = a ? a.name : "";
+  document.getElementById("afPin").value = "";
+  adultFormState = {icon: a? a.icon : ADULT_ICONS[0], permission: a? a.permission : "approve-all"};
+  buildIconPicker(document.getElementById("afIconPicker"), ADULT_ICONS, adultFormState.icon, v=>adultFormState.icon=v);
+  buildChipSelect(document.getElementById("afPermission"), [
+    {val:"full",label:"Full Access"},{val:"approve-all",label:"Approve Quests Only"},
+    {val:"approve-selected",label:"Approve Selected Quests"},{val:"manage-quests",label:"Manage Quests"},
+    {val:"view-reports",label:"View Reports"}
+  ], adultFormState.permission, v=>adultFormState.permission=v);
+  document.getElementById("btnDeleteAdult").classList.toggle("hidden", !a || a.id===DATA.ownerId);
+  showScreen("adult-adult-editor");
+}
+document.getElementById("btnSaveAdult").addEventListener("click", async ()=>{
+  const name = document.getElementById("afName").value.trim();
+  if(!name){ celebrate("✏️","Add a Name","Please name this adult first."); return; }
+  const pinRaw = document.getElementById("afPin").value.trim();
+  if(!adultAdultEditorId && !/^\d{4}$/.test(pinRaw)){ celebrate("🔢","4-Digit PIN Needed","Please enter a 4-digit PIN."); return; }
+  if(adultAdultEditorId){
+    const a = DATA.adults.find(x=>x.id===adultAdultEditorId);
+    a.name = name; a.icon = adultFormState.icon; a.permission = adultFormState.permission;
+    if(/^\d{4}$/.test(pinRaw)){
+      a.pinSalt = randSalt(); a.pinHash = await hashPin(pinRaw, a.pinSalt);
+    }
+  }else{
+    const salt = randSalt();
+    const hash = await hashPin(pinRaw, salt);
+    DATA.adults.push({id:uid(), name, icon:adultFormState.icon, permission:adultFormState.permission, pinHash:hash, pinSalt:salt});
+  }
+  saveData();
+  renderAdultAdultList();
+  showScreen("adult-adults");
+});
+document.getElementById("btnDeleteAdult").addEventListener("click", ()=>{
+  confirmDialog("Remove this adult?","They will no longer be able to approve quests.", ()=>{
+    DATA.adults = DATA.adults.filter(x=>x.id!==adultAdultEditorId);
+    saveData();
+    renderAdultAdultList();
+    showScreen("adult-adults");
+  });
+});
+document.getElementById("btnNewAdult").addEventListener("click", ()=>openAdultEditor(null));
+document.getElementById("adultEditorBack").addEventListener("click", ()=>showScreen("adult-adults"));
+
+/* ---------------------------------------------------------------------------
+   ADULT PENDING SCREEN
+--------------------------------------------------------------------------- */
+function renderAdultPending(){
+  const list = document.getElementById("adultPendingList");
+  list.innerHTML = "";
+  if(DATA.pending.length===0){
+    list.innerHTML = `<div class="empty-state"><div class="ei">✅</div><p>All caught up! Nothing to approve.</p></div>`;
+    return;
+  }
+  DATA.pending.forEach(p=>{
+    const row = document.createElement("div");
+    row.className = "list-row";
+    row.innerHTML = `<div class="avatar" style="background:var(--sunshine);">${p.questIcon}</div><div class="lr-main"><div class="lr-title">${escapeHtml(p.questName)}</div><div class="lr-sub">Asked ${escapeHtml(p.requestedAdultName)} · +${p.rewardMinutes} min</div></div><button class="btn btn-grass" style="font-size:14px; padding:12px 18px;">Approve</button>`;
+    row.querySelector("button").addEventListener("click", ()=>startApproval(p));
+    list.appendChild(row);
+  });
+}
+
+/* ---------------------------------------------------------------------------
+   11. HISTORY / REPORTS / EXPORT
+--------------------------------------------------------------------------- */
+function renderHistory(){
+  const list = document.getElementById("historyList");
+  list.innerHTML = "";
+  const t = todayStr(), ws = weekStartStr(), ms = monthStartStr();
+  let items = DATA.history;
+  if(historyFilter==="today") items = items.filter(h=>h.date===t);
+  else if(historyFilter==="week") items = items.filter(h=>h.date>=ws);
+  else if(historyFilter==="month") items = items.filter(h=>h.date>=ms);
+  if(items.length===0){
+    list.innerHTML = `<div class="empty-state"><div class="ei">📭</div><p>No history for this range yet.</p></div>`;
+    return;
+  }
+  items.forEach(h=>{
+    const row = document.createElement("div");
+    row.className = "list-row";
+    row.innerHTML = `<div class="avatar" style="background:${h.status==='approved'?'var(--grass)':'var(--sky)'}; color:#fff;">${h.status==='approved'?'✔️':'✎'}</div><div class="lr-main"><div class="lr-title">${escapeHtml(h.questName)} · +${h.minutes} min</div><div class="lr-sub">${h.date} at ${h.time} · Approved by ${escapeHtml(h.approvedAdult)}</div></div>`;
+    list.appendChild(row);
+  });
+}
+document.querySelectorAll("[data-hfilter]").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    document.querySelectorAll("[data-hfilter]").forEach(b=>b.classList.remove("sel"));
+    btn.classList.add("sel");
+    historyFilter = btn.dataset.hfilter;
+    renderHistory();
+  });
+});
+document.getElementById("btnExportHistory").addEventListener("click", ()=>{
+  const blob = new Blob([JSON.stringify(DATA.history, null, 2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "play-time-history.json"; a.click();
+  URL.revokeObjectURL(url);
+});
+
+/* ---------------------------------------------------------------------------
+   12. MANUAL MINUTE ADJUSTMENT
+--------------------------------------------------------------------------- */
+document.getElementById("btnManualAdd").addEventListener("click", ()=>{
+  const m = Math.max(1, parseInt(document.getElementById("manualMinutes").value,10)||0);
+  applyManualMinutes(m);
+});
+document.getElementById("btnManualRemove").addEventListener("click", ()=>{
+  const m = Math.max(1, parseInt(document.getElementById("manualMinutes").value,10)||0);
+  applyManualMinutes(-m);
+});
+function applyManualMinutes(delta){
+  ensureRollover();
+  DATA.earned.todayMinutes = Math.max(0, DATA.earned.todayMinutes+delta);
+  DATA.earned.weekMinutes = Math.max(0, DATA.earned.weekMinutes+delta);
+  DATA.earned.monthMinutes = Math.max(0, DATA.earned.monthMinutes+delta);
+  DATA.earned.lifetimeMinutes = Math.max(0, DATA.earned.lifetimeMinutes+delta);
+  const reason = document.getElementById("manualReason").value.trim() || (delta>0?"Manual adjustment":"Correction");
+  DATA.history.unshift({id:uid(), date:todayStr(), questName:reason, category:"Special", minutes:delta, approvedAdult:currentAdultActor?currentAdultActor.name:"Adult", time:nowTimeStr(), status:"adjusted"});
+  saveData();
+  celebrate(delta>0?"➕":"➖","Minutes Updated", `${delta>0?"Added":"Removed"} ${Math.abs(delta)} minutes.`);
+}
+
+/* ---------------------------------------------------------------------------
+   13. SETTINGS
+--------------------------------------------------------------------------- */
+document.getElementById("btnSaveChildName").addEventListener("click", ()=>{
+  DATA.childName = document.getElementById("settingsChildName").value.trim();
+  saveData();
+  celebrate("💾","Saved!", "Child's name updated.");
+});
+document.getElementById("btnChangePin").addEventListener("click", ()=>{
+  const owner = DATA.adults.find(a=>a.id===DATA.ownerId);
+  openPinEntry({
+    title:"Enter Current PIN", sub:"Verify it's you",
+    verify: async (pin)=>{ const h = await hashPin(pin, owner.pinSalt); return h===owner.pinHash; },
+    onSuccess: ()=>{
+      startCreatePin(async ({hash,salt})=>{
+        owner.pinHash = hash; owner.pinSalt = salt;
+        saveData();
+        showScreen("adult-settings");
+        celebrate("🔐","PIN Updated","Your new Parent PIN is set.");
+      }, "Create New PIN", "Choose a new 4-digit PIN.");
+    }
+  });
+});
+document.getElementById("btnResetToday").addEventListener("click", ()=>{
+  confirmDialog("Reset today's total?","This sets today's earned minutes back to 0.", ()=>{
+    DATA.earned.todayMinutes = 0;
+    saveData();
+    celebrate("🔄","Reset","Today's total is back to 0.");
+  });
+});
+document.getElementById("btnExportData").addEventListener("click", ()=>{
+  const blob = new Blob([JSON.stringify(DATA, null, 2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "play-time-quests-backup.json"; a.click();
+  URL.revokeObjectURL(url);
+});
+document.getElementById("btnResetApp").addEventListener("click", ()=>{
+  confirmDialog("Erase everything?","This deletes all quests, adults, and history. This cannot be undone.", ()=>{
+    localStorage.removeItem(STORAGE_KEY);
+    location.reload();
+  });
+});
+
+/* ---------------------------------------------------------------------------
+   NAVIGATION WIRING
+--------------------------------------------------------------------------- */
+document.getElementById("btnStartSetup").addEventListener("click", ()=>showScreen("setup-owner"));
+document.getElementById("setupOwnerBack").addEventListener("click", ()=>showScreen("setup-welcome"));
+document.getElementById("btnOwnerNext").addEventListener("click", ()=>{
+  const oName = document.getElementById("ownerName").value.trim() || "Grown-Up";
+  const cName = document.getElementById("childName").value.trim() || "Kiddo";
+  DATA.childName = cName;
+  DATA._pendingOwnerName = oName;
+  startCreatePin(({hash,salt})=>{
+    const ownerId = uid();
+    DATA.ownerId = ownerId;
+    DATA.adults.push({id:ownerId, name:DATA._pendingOwnerName, icon:ADULT_ICONS[0], permission:"full", pinHash:hash, pinSalt:salt});
+    delete DATA._pendingOwnerName;
+    DATA.setupComplete = true;
+    saveData();
+    ensureRollover();
+    showScreen("kid-home");
+    renderKidHome();
+  }, "Create Parent PIN", "This protects every grown-up feature.");
+});
+document.getElementById("setupPinBack").addEventListener("click", ()=>showScreen("setup-owner"));
+
+document.getElementById("btnAdultDoor").addEventListener("click", openAdultDoor);
+document.getElementById("adultLoginBack").addEventListener("click", ()=>showScreen("kid-home"));
+document.getElementById("btnExitAdult").addEventListener("click", ()=>{ currentAdultActor=null; showScreen("kid-home"); renderKidHome(); });
+
+document.querySelectorAll("[data-kidtab]").forEach(t=>t.addEventListener("click", ()=>showKidTab(t.dataset.kidtab)));
+document.getElementById("kidAskBack").addEventListener("click", ()=>{ showScreen("kid-home"); renderKidHome(); });
+document.getElementById("kidWaitingBack").addEventListener("click", ()=>showKidTab("home"));
+document.getElementById("kidAchieveBack").addEventListener("click", ()=>showKidTab("home"));
+
+document.querySelectorAll(".dash-tile").forEach(tile=>{
+  tile.addEventListener("click", ()=>{
+    const target = tile.dataset.adulttile;
+    if(target==="pending"){ renderAdultPending(); showScreen("adult-pending"); }
+    if(target==="quests"){ renderAdultQuestList(); showScreen("adult-quests"); }
+    if(target==="adults"){ if(currentAdultActor.permission==="full"){ renderAdultAdultList(); showScreen("adult-adults"); } }
+    if(target==="history"){ historyFilter="today"; document.querySelectorAll("[data-hfilter]").forEach(b=>b.classList.toggle("sel", b.dataset.hfilter==="today")); renderHistory(); showScreen("adult-history"); }
+    if(target==="minutes"){ showScreen("adult-minutes"); }
+    if(target==="settings"){ document.getElementById("settingsChildName").value = DATA.childName; showScreen("adult-settings"); }
+  });
+});
+document.querySelectorAll("[data-back-adult]").forEach(b=>b.addEventListener("click", ()=>enterAdultHome()));
+
+/* ---------------------------------------------------------------------------
+   15. INIT
+--------------------------------------------------------------------------- */
+function init(){
+  loadData();
+  ensureRollover();
+  if(!DATA.setupComplete){
+    showScreen("setup-welcome");
+  }else{
+    showScreen("kid-home");
+    renderKidHome();
+  }
+}
+init();
+</script>
+</body>
+</html>
